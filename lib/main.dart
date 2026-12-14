@@ -1,10 +1,47 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'views/auth_gate.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: _webFirebaseOptions());
   runApp(const MyApp());
+}
+
+FirebaseOptions? _webFirebaseOptions() {
+  if (!kIsWeb) return null;
+
+  const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  const appId = String.fromEnvironment('FIREBASE_APP_ID');
+  const messagingSenderId = String.fromEnvironment(
+    'FIREBASE_MESSAGING_SENDER_ID',
+  );
+  const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  const authDomain = String.fromEnvironment('FIREBASE_AUTH_DOMAIN');
+  const storageBucket = String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
+
+  if (apiKey.isEmpty ||
+      appId.isEmpty ||
+      messagingSenderId.isEmpty ||
+      projectId.isEmpty) {
+    throw StateError(
+      'Provide FIREBASE_API_KEY, FIREBASE_APP_ID, '
+      'FIREBASE_MESSAGING_SENDER_ID, and FIREBASE_PROJECT_ID '
+      'using --dart-define to run the web app.',
+    );
+  }
+
+  return FirebaseOptions(
+    apiKey: apiKey,
+    appId: appId,
+    messagingSenderId: messagingSenderId,
+    projectId: projectId,
+    authDomain: authDomain.isEmpty ? null : authDomain,
+    storageBucket: storageBucket.isEmpty ? null : storageBucket,
+  );
 }
 
 class MyApp extends StatelessWidget {

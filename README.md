@@ -15,6 +15,7 @@ BookShelf is a Flutter application designed for searching, tracking, and managin
 - Monthly trending books fetched dynamically.
 - Personal reading list management.
 - Persistent local storage using `shared_preferences`.
+- Email/password authentication with Firebase Authentication.
 - Responsive layout with adaptive grid calculations.
 
 ## Architecture & Technology Stack
@@ -22,6 +23,7 @@ BookShelf is a Flutter application designed for searching, tracking, and managin
 - Flutter
 - Dart
 - GetX
+- Firebase Authentication
 - HTTP
 - shared_preferences
 
@@ -31,6 +33,30 @@ BookShelf is a Flutter application designed for searching, tracking, and managin
 git clone https://github.com/rsserenay/flutter-book-shelf-app.git
 cd flutter-book-shelf-app
 flutter pub get
+```
+
+Create a Firebase project and enable the **Email/Password** sign-in provider in
+Firebase Authentication. Register the Android and iOS app identifiers, then use
+the FlutterFire CLI to configure the native platforms:
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure
+```
+
+For web, provide the Firebase web app values when running the app:
+
+```bash
+flutter run -d chrome --dart-define=FIREBASE_API_KEY=your-api-key --dart-define=FIREBASE_APP_ID=your-app-id --dart-define=FIREBASE_MESSAGING_SENDER_ID=your-sender-id --dart-define=FIREBASE_PROJECT_ID=your-project-id
+```
+
+`FIREBASE_AUTH_DOMAIN` and `FIREBASE_STORAGE_BUCKET` can also be supplied if
+needed. These values are available in Firebase console under Project settings >
+Your apps.
+
+Run on Android or iOS with:
+
+```bash
 flutter run
 ```
 

@@ -1,14 +1,10 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthController extends GetxController {
-  static const _accountsKey = 'bookshelf_demo_accounts_v1';
-  static const _activeEmailKey = 'bookshelf_demo_active_email';
+  AuthController({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
 
+  final FirebaseAuth _auth;
   final isInitializing = true.obs;
   final currentEmail = RxnString();
   final initializationError = RxnString();
@@ -24,21 +20,13 @@ class AuthController extends GetxController {
     initializationError.value = null;
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final activeEmail = prefs.getString(_activeEmailKey);
-      final accounts = _readAccounts(prefs.getString(_accountsKey));
-
-      if (activeEmail != null && accounts.containsKey(activeEmail)) {
-        currentEmail.value = activeEmail;
-      } else {
-        currentEmail.value = null;
-        if (activeEmail != null) {
-          await prefs.remove(_activeEmailKey);
-        }
-      }
+      final user = await _auth.authStateChanges().first;
+      currentEmail.value = user?.email;
+    } on FirebaseAuthException catch (error) {
+      initializationError.value = _messageFor(error);
     } on Exception catch (error) {
       initializationError.value =
-          'Impossible de charger la session locale : $error';
+          'Impossible de charger la session Firebase : $error';
     } finally {
       isInitializing.value = false;
     }
@@ -55,27 +43,15 @@ class AuthController extends GetxController {
       );
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final accounts = _readAccounts(prefs.getString(_accountsKey));
-    if (accounts.containsKey(normalizedEmail)) {
-      throw const AuthFailure('Un compte existe déjà pour cette adresse.');
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      currentEmail.value = credential.user?.email ?? normalizedEmail;
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageFor(error));
     }
-
-    final salt = List<int>.generate(16, (_) => Random.secure().nextInt(256));
-    final passwordHash = _hashPassword(password, salt);
-    accounts[normalizedEmail] = {
-      'salt': base64Encode(salt),
-      'passwordHash': passwordHash,
-    };
-
-    if (!await prefs.setString(_accountsKey, jsonEncode(accounts))) {
-      throw const AuthFailure('Le compte n’a pas pu être enregistré.');
-    }
-    if (!await prefs.setString(_activeEmailKey, normalizedEmail)) {
-      throw const AuthFailure('La session n’a pas pu être enregistrée.');
-    }
-
-    currentEmail.value = normalizedEmail;
   }
 
   Future<void> signIn(String email, String password) async {
@@ -84,50 +60,42 @@ class AuthController extends GetxController {
       throw const AuthFailure('Adresse e-mail ou mot de passe incorrect.');
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final accounts = _readAccounts(prefs.getString(_accountsKey));
-    final account = accounts[normalizedEmail];
-    if (account is! Map) {
-      throw const AuthFailure('Adresse e-mail ou mot de passe incorrect.');
+    try {
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      currentEmail.value = credential.user?.email ?? normalizedEmail;
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageFor(error));
     }
-
-    final storedSalt = account['salt'];
-    final storedHash = account['passwordHash'];
-    if (storedSalt is! String || storedHash is! String) {
-      throw const AuthFailure('Les données du compte local sont invalides.');
-    }
-
-    final salt = base64Decode(storedSalt);
-    if (_hashPassword(password, salt) != storedHash) {
-      throw const AuthFailure('Adresse e-mail ou mot de passe incorrect.');
-    }
-
-    if (!await prefs.setString(_activeEmailKey, normalizedEmail)) {
-      throw const AuthFailure('La session n’a pas pu être enregistrée.');
-    }
-    currentEmail.value = normalizedEmail;
   }
 
   Future<void> signOut() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_activeEmailKey);
-    currentEmail.value = null;
+    try {
+      await _auth.signOut();
+      currentEmail.value = null;
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageFor(error));
+    }
   }
 
-  Map<String, dynamic> _readAccounts(String? encodedAccounts) {
-    if (encodedAccounts == null || encodedAccounts.isEmpty) {
-      return {};
-    }
-
-    final decoded = jsonDecode(encodedAccounts);
-    if (decoded is! Map) {
-      throw const AuthFailure('Les données des comptes locaux sont invalides.');
-    }
-    return Map<String, dynamic>.from(decoded);
-  }
-
-  String _hashPassword(String password, List<int> salt) {
-    return sha256.convert([...salt, ...utf8.encode(password)]).toString();
+  String _messageFor(FirebaseAuthException error) {
+    return switch (error.code) {
+      'email-already-in-use' => 'Un compte existe déjà pour cette adresse.',
+      'invalid-email' => 'Veuillez saisir une adresse e-mail valide.',
+      'weak-password' => 'Le mot de passe doit contenir au moins 8 caractères.',
+      'user-not-found' ||
+      'wrong-password' ||
+      'invalid-credential' => 'Adresse e-mail ou mot de passe incorrect.',
+      'too-many-requests' =>
+        'Trop de tentatives. Veuillez réessayer plus tard.',
+      'network-request-failed' =>
+        'Connexion impossible. Vérifiez votre accès à Internet.',
+      'operation-not-allowed' =>
+        'La connexion par e-mail et mot de passe n’est pas activée.',
+      _ => error.message ?? 'Une erreur Firebase Auth est survenue.',
+    };
   }
 
   bool _isValidEmail(String email) {

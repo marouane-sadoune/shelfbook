@@ -47,7 +47,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on AuthFailure catch (error) {
       _showError(error.message);
     } on Exception catch (error) {
-      _showError('Une erreur locale est survenue : $error');
+      _showError('Une erreur d’authentification est survenue : $error');
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -230,8 +230,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Mode démo local : comptes et sessions stockés sur cet appareil. '
-                          'N’utilisez pas de vrai mot de passe.',
+                          'Vos identifiants sont gérés par Firebase Authentication.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.black54, fontSize: 12),
                         ),
