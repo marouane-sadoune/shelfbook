@@ -2,12 +2,12 @@
 
 BookShelf is a Flutter application designed for searching, tracking, and managing personal reading lists. It integrates with the Open Library API to provide real-time search results and showcase monthly trending books.
 
-<p align="center">
+<!-- <p align="center">
   <img src="assets/screenshots/home.png" width="23%" alt="Home Screen" />
   <img src="assets/screenshots/search.png" width="23%" alt="Search Screen" />
   <img src="assets/screenshots/detail.png" width="23%" alt="Detail Screen" />
   <img src="assets/screenshots/readinglist.png" width="23%" alt="Reading List Screen" />
-</p>
+</p> -->
 
 ## Features
 
